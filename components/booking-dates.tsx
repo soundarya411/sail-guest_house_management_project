@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { format, addDays, differenceInHours } from "date-fns"
 
 interface BookingDatesProps {
-  employeeData: { name: string }; 
+  employeeData: { name: string };
   bookingType: string;
   bookingCharge: number;
   onContinue: (data: {
@@ -20,13 +20,25 @@ interface BookingDatesProps {
     duration: number;
   }) => void;
   onBack: () => void;
+  initialData?: {
+    checkIn?: string;
+    checkOut?: string;
+  };
 }
 
-export function BookingDates({ employeeData, bookingType, bookingCharge, onContinue, onBack }: BookingDatesProps) {
-  const [checkInDate, setCheckInDate] = useState("")
-  const [checkInTime, setCheckInTime] = useState("15:00")
-  const [checkOutDate, setCheckOutDate] = useState("")
-  const [checkOutTime, setCheckOutTime] = useState("15:00")
+export function BookingDates({ employeeData, bookingType, bookingCharge, onContinue, onBack, initialData }: BookingDatesProps) {
+  const [checkInDate, setCheckInDate] = useState(
+    initialData?.checkIn ? format(new Date(initialData.checkIn), "yyyy-MM-dd") : ""
+  )
+  const [checkInTime, setCheckInTime] = useState(
+    initialData?.checkIn ? format(new Date(initialData.checkIn), "HH:mm") : "15:00"
+  )
+  const [checkOutDate, setCheckOutDate] = useState(
+    initialData?.checkOut ? format(new Date(initialData.checkOut), "yyyy-MM-dd") : ""
+  )
+  const [checkOutTime, setCheckOutTime] = useState(
+    initialData?.checkOut ? format(new Date(initialData.checkOut), "HH:mm") : "15:00"
+  )
   const [error, setError] = useState("")
 
   const validateDates = () => {
@@ -63,7 +75,7 @@ export function BookingDates({ employeeData, bookingType, bookingCharge, onConti
         bookingCharge,
         checkIn,
         checkOut,
-        duration: Math.ceil(differenceInHours(checkOut, checkIn) / 24), 
+        duration: Math.ceil(differenceInHours(checkOut, checkIn) / 24),
       })
     }
   }
@@ -106,7 +118,7 @@ export function BookingDates({ employeeData, bookingType, bookingCharge, onConti
                         value={checkInDate}
                         onChange={(e) => {
                           setCheckInDate(e.target.value)
-                          
+
                           if (checkOutDate && e.target.value > checkOutDate) {
                             setCheckOutDate("")
                           }

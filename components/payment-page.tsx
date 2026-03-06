@@ -32,10 +32,13 @@ interface PaymentPageProps {
   bookingData: BookingData;
   onContinue: (data: any) => void;
   onBack: () => void;
+  initialData?: {
+    method?: string;
+  };
 }
 
-export function PaymentPage({ bookingData, onContinue, onBack }: PaymentPageProps) {
-  const [paymentMethod, setPaymentMethod] = useState("card")
+export function PaymentPage({ bookingData, onContinue, onBack, initialData }: PaymentPageProps) {
+  const [paymentMethod, setPaymentMethod] = useState(initialData?.method || "card")
   const [showCancellationPolicy, setShowCancellationPolicy] = useState(false)
   const [error, setError] = useState("")
 
@@ -153,7 +156,10 @@ export function PaymentPage({ bookingData, onContinue, onBack }: PaymentPageProp
 
                   <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="border rounded-md p-4 cursor-pointer hover:border-[#002060] transition-colors">
+                      <div
+                        className={`border rounded-md p-4 cursor-pointer hover:border-[#002060] transition-colors ${paymentMethod === 'card' ? 'border-[#002060] bg-blue-50' : ''}`}
+                        onClick={() => setPaymentMethod("card")}
+                      >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="card" id="card" />
                           <Label htmlFor="card" className="cursor-pointer">
@@ -165,7 +171,10 @@ export function PaymentPage({ bookingData, onContinue, onBack }: PaymentPageProp
                         </p>
                       </div>
 
-                      <div className="border rounded-md p-4 cursor-pointer hover:border-[#002060] transition-colors">
+                      <div
+                        className={`border rounded-md p-4 cursor-pointer hover:border-[#002060] transition-colors ${paymentMethod === 'salary' ? 'border-[#002060] bg-blue-50' : ''}`}
+                        onClick={() => setPaymentMethod("salary")}
+                      >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="salary" id="salary" />
                           <Label htmlFor="salary" className="cursor-pointer">

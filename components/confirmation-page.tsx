@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Check, Download, Printer } from "lucide-react"
 import { format } from "date-fns"
+import { toPng } from "html-to-image"
 
 interface BookingData {
   checkIn: Date;
@@ -38,9 +39,11 @@ interface BookingData {
 export function ConfirmationPage({
   bookingData,
   onDone,
+  onBack,
 }: {
   bookingData: BookingData;
   onDone: () => void;
+  onBack?: () => void;
 }) {
   const receiptRef = useRef<HTMLDivElement | null>(null)
 
@@ -51,20 +54,20 @@ export function ConfirmationPage({
 
   const days = Math.ceil((bookingData.checkOut.getTime() - bookingData.checkIn.getTime()) / (1000 * 60 * 60 * 24))
 
- 
+
   const findMealItem = (mealType: string, itemId: number) => {
-    
+
     return { name: `Meal Item ${itemId}`, price: 0 }
   }
 
 
   const getSelectedMeals = (bookingData: BookingData) => {
     const meals: { type: string; id: number }[] = [];
-  
+
     if (!bookingData?.meals?.selectedMeals) {
       return meals;
     }
-  
+
     for (const mealType of Object.keys(bookingData.meals.selectedMeals)) {
       for (const itemId of bookingData.meals.selectedMeals[mealType]) {
         meals.push({
@@ -73,26 +76,39 @@ export function ConfirmationPage({
         });
       }
     }
-  
+
     return meals;
   };
 
   const handlePrint = () => {
-    const receiptElement = document.getElementById("receipt-content")
-    const printContent = receiptElement ? receiptElement.innerHTML : ""
-    const originalContent = document.body.innerHTML
-
-    document.body.innerHTML = printContent
     window.print()
-    document.body.innerHTML = originalContent
+  }
 
-   
-    window.location.reload()
+  const handleDownload = async () => {
+    if (receiptRef.current) {
+      try {
+        const dataUrl = await toPng(receiptRef.current, { cacheBust: true, backgroundColor: '#ffffff' })
+        const link = document.createElement("a")
+        link.download = `receipt-${bookingId}.png`
+        link.href = dataUrl
+        link.click()
+      } catch (err) {
+        console.error("Error generating receipt image:", err)
+      }
+    }
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
-      <header className="bg-white shadow-sm sticky top-0 z-50 py-4">
+    <div className="min-h-screen flex flex-col bg-white print:bg-white print:m-0 print:p-0">
+      <style dangerouslySetInnerHTML={{
+        __html: `
+        @media print {
+          @page { size: A4 portrait; margin: 5mm; }
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: white; }
+          .print\\:transform-scale { transform: scale(0.95); transform-origin: top center; }
+        }
+      `}} />
+      <header className="bg-white shadow-sm sticky top-0 z-50 py-4 print:hidden">
         <div className="container mx-auto px-4 flex items-center">
           <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
           <h1 className="text-xl font-bold text-[#002060] ml-4">Guest House Management System</h1>
@@ -100,15 +116,15 @@ export function ConfirmationPage({
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
-        <div className="max-w-2xl mx-auto">
-          <Card>
+        <div className="max-w-2xl mx-auto print:max-w-none print:transform-scale">
+          <Card ref={receiptRef} className="print:shadow-none print:border-none">
             <CardHeader className="bg-green-50">
               <CardTitle className="text-green-700 flex items-center">
                 <Check className="mr-2" size={20} />
                 Booking Confirmed
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 print:p-0">
               <div className="text-center py-6">
                 <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Check className="text-green-600" size={32} />
@@ -119,20 +135,20 @@ export function ConfirmationPage({
                 </p>
               </div>
 
-              <div id="receipt-content" className="p-6 border rounded-lg mb-6">
-                <div className="flex justify-between items-center mb-6">
+              <div id="receipt-content" className="p-6 border rounded-lg mb-6 bg-white print:p-2 print:border-none print:m-0">
+                <div className="flex justify-between items-center mb-6 print:mb-2">
                   <div>
-                    <Image src="/sail-logo.png" alt="SAIL Logo" width={60} height={60} className="object-contain" />
+                    <Image src="/sail-logo.png" alt="SAIL Logo" width={60} height={60} className="object-contain print:w-12 print:h-12" />
                   </div>
                   <div className="text-right">
-                    <h3 className="font-bold text-lg text-[#002060]">Booking Receipt</h3>
-                    <p className="text-sm text-gray-600">Date: {format(new Date(), "dd MMM yyyy")}</p>
+                    <h3 className="font-bold text-lg text-[#002060] print:text-base">Booking Receipt</h3>
+                    <p className="text-sm text-gray-600 print:text-xs">Date: {format(new Date(), "dd MMM yyyy, h:mm a")}</p>
                   </div>
                 </div>
 
-                <div className="border-b pb-4 mb-4">
-                  <h4 className="font-medium mb-2">Booking Details</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="border-b pb-4 mb-4 print:pb-2 print:mb-2 text-sm print:text-xs">
+                  <h4 className="font-medium mb-2 print:mb-1">Booking Details</h4>
+                  <div className="grid grid-cols-2 gap-2 print:gap-1">
                     <div>
                       <span className="text-gray-600">Booking ID:</span>
                       <span className="font-medium ml-2">{bookingId}</span>
@@ -146,9 +162,9 @@ export function ConfirmationPage({
                   </div>
                 </div>
 
-                <div className="border-b pb-4 mb-4">
-                  <h4 className="font-medium mb-2">Guest Information</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="border-b pb-4 mb-4 print:pb-2 print:mb-2 text-sm print:text-xs">
+                  <h4 className="font-medium mb-2 print:mb-1">Guest Information</h4>
+                  <div className="grid grid-cols-2 gap-2 print:gap-1">
                     <div>
                       <span className="text-gray-600">Name:</span>
                       <span className="font-medium ml-2">{bookingData.employeeData.name}</span>
@@ -168,9 +184,9 @@ export function ConfirmationPage({
                   </div>
                 </div>
 
-                <div className="border-b pb-4 mb-4">
-                  <h4 className="font-medium mb-2">Stay Details</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="border-b pb-4 mb-4 print:pb-2 print:mb-2 text-sm print:text-xs">
+                  <h4 className="font-medium mb-2 print:mb-1">Stay Details</h4>
+                  <div className="grid grid-cols-2 gap-2 print:gap-1">
                     <div>
                       <span className="text-gray-600">Guest House:</span>
                       <span className="font-medium ml-2">{bookingData.guestHouse}</span>
@@ -198,10 +214,10 @@ export function ConfirmationPage({
                   </div>
                 </div>
 
-                <div className="border-b pb-4 mb-4">
-                  <h4 className="font-medium mb-2">Selected Meals</h4>
+                <div className="border-b pb-4 mb-4 print:pb-2 print:mb-2 text-sm print:text-xs">
+                  <h4 className="font-medium mb-2 print:mb-1">Selected Meals</h4>
                   {getSelectedMeals(bookingData).length > 0 ? (
-                    <ul className="list-disc pl-5 text-sm space-y-1">
+                    <ul className="list-disc pl-5 space-y-1 print:space-y-0 text-sm print:text-xs">
                       {getSelectedMeals(bookingData).map((meal, index) => (
                         <li key={index}>
                           {meal.type}: {meal.id}
@@ -209,13 +225,13 @@ export function ConfirmationPage({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-gray-600">No meals selected</p>
+                    <p className="text-sm text-gray-600 print:text-xs">No meals selected</p>
                   )}
                 </div>
 
-                <div className="border-b pb-4 mb-4">
-                  <h4 className="font-medium mb-2">Payment Details</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="border-b pb-4 mb-4 print:pb-2 print:mb-2 text-sm print:text-xs">
+                  <h4 className="font-medium mb-2 print:mb-1">Payment Details</h4>
+                  <div className="grid grid-cols-2 gap-2 print:gap-1 text-sm print:text-xs">
                     <div>
                       <span className="text-gray-600">Payment Method:</span>
                       <span className="font-medium ml-2">
@@ -249,25 +265,35 @@ export function ConfirmationPage({
                   </div>
                 </div>
 
-                <div className="text-center mt-6">
-                  <p className="text-sm text-gray-600">
+                <div className="text-center mt-6 print:mt-2 text-sm print:text-xs">
+                  <p className="text-gray-600">
                     For any queries, please contact the guest house management at guesthouse@sail.in
                   </p>
-                  <p className="text-sm font-medium mt-2">Thank you for choosing SAIL Guest House!</p>
+                  <p className="font-medium mt-2 print:mt-1">Thank you for choosing SAIL Guest House!</p>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row justify-center gap-4">
+              <div className="flex flex-col sm:flex-row justify-center gap-4 print:hidden">
+                {onBack && (
+                  <Button onClick={onBack} variant="outline" className="flex items-center">
+                    Back to Payment
+                  </Button>
+                )}
                 <Button onClick={handlePrint} variant="outline" className="flex items-center">
                   <Printer className="mr-2" size={16} />
                   Print Receipt
                 </Button>
-                <Button onClick={handlePrint} className="bg-[#002060] hover:bg-[#003090] flex items-center text-white">
+                <Button onClick={handleDownload} variant="outline" className="flex items-center border-[#002060] text-[#002060]">
                   <Download className="mr-2" size={16} />
                   Receipt Download
                 </Button>
+                {onDone && (
+                  <Button onClick={onDone} className="bg-[#002060] hover:bg-[#003090] flex items-center text-white">
+                    Generate Report
+                  </Button>
+                )}
               </div>
-               </CardContent>
+            </CardContent>
           </Card>
         </div>
       </main>

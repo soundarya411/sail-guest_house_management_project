@@ -14,6 +14,11 @@ import { fetchEmployeeAction } from "@/app/actions/employee-actions"
 
 interface EmployeeDetailsProps {
   onContinue: (data: { employeeData: Employee; bookingType: string; bookingCharge: number }) => void;
+  onBack?: () => void;
+  initialData?: {
+    employeeData?: Employee;
+    bookingType?: string;
+  };
 }
 
 interface Employee {
@@ -27,19 +32,21 @@ interface Employee {
   email: string
 }
 
-export function EmployeeDetails({ onContinue }: EmployeeDetailsProps) {
-  const [employeeId, setEmployeeId] = useState("")
-  const [bookingType, setBookingType] = useState("personal")
+export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDetailsProps) {
+  const [employeeId, setEmployeeId] = useState(initialData?.employeeData?.id || "")
+  const [bookingType, setBookingType] = useState(initialData?.bookingType || "personal")
 
-  const [employeeData, setEmployeeData] = useState<Employee | null>(null)
+  const [employeeData, setEmployeeData] = useState<Employee | null>(initialData?.employeeData || null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [recommendation, setRecommendation] = useState<string>("")
+  const [recommendation, setRecommendation] = useState<string>(
+    initialData?.employeeData ? getGuestHouseRecommendation(initialData.employeeData.designation) : ""
+  )
 
-  const getGuestHouseRecommendation = (designation: string) => {
+  function getGuestHouseRecommendation(designation: string) {
     const seniorDesignations = ['GM', 'President', 'General Manager', 'Chief Executive'];
-    return seniorDesignations.some(d => designation.toLowerCase().includes(d.toLowerCase())) 
-      ? "Steel House" 
+    return seniorDesignations.some(d => designation.toLowerCase().includes(d.toLowerCase()))
+      ? "Steel House"
       : "Mohan Nagar";
   }
 
@@ -54,17 +61,17 @@ export function EmployeeDetails({ onContinue }: EmployeeDetailsProps) {
 
     try {
       console.log('Calling server action for:', employeeId);
-      
+
       // Ensure this runs only on client side to avoid hydration issues
       if (typeof window === 'undefined') {
         setError("Please wait for page to load completely")
         setLoading(false)
         return
       }
-      
+
       // Use server action to get employee data directly from XAMPP database
       const result = await fetchEmployeeAction(employeeId);
-      
+
       if (result.success && result.employee) {
         const fetchedEmployee = result.employee;
         const employeeData = {
@@ -220,9 +227,9 @@ export function EmployeeDetails({ onContinue }: EmployeeDetailsProps) {
                         </TooltipTrigger>
                         <TooltipContent>
                           <p className="max-w-xs">
-                            Personal Booking: For personal use 
+                            Personal Booking: For personal use
                             <br />
-                            Official Booking: For official purposes 
+                            Official Booking: For official purposes
                           </p>
                         </TooltipContent>
                       </Tooltip>
@@ -241,13 +248,24 @@ export function EmployeeDetails({ onContinue }: EmployeeDetailsProps) {
                   </RadioGroup>
                 </div>
 
-                <Button
-                  onClick={handleContinue}
-                  className="w-full bg-[#002060] text-white hover:bg-[#003090]"
-                  disabled={!employeeData}
-                >
-                  Continue to Booking
-                </Button>
+                <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                  {onBack && (
+                    <Button
+                      variant="outline"
+                      onClick={onBack}
+                      className="w-full"
+                    >
+                      Back
+                    </Button>
+                  )}
+                  <Button
+                    onClick={handleContinue}
+                    className="w-full bg-[#002060] text-white hover:bg-[#003090]"
+                    disabled={!employeeData}
+                  >
+                    Continue to Booking
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

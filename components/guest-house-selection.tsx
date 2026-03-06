@@ -11,12 +11,13 @@ import { format } from "date-fns"
 const guestHouseData = {
   "Mohan Nagar": {
     duplexAC: [
-      { id: "MN-D1", number: "D101", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
-      { id: "MN-D2", number: "D102", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
+      { id: "MN-D1", number: "G-D101", type: "", available: true, amenities: "Indian Closet Broken" },
+
       { id: "MN-D3", number: "D103", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
       { id: "MN-D4", number: "D104", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
       { id: "MN-D5", number: "D105", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
       { id: "MN-D6", number: "D106", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
+      { id: "MN-D7", number: "D107", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" }
     ],
     nonDuplexAC: [
       { id: "MN-A1", number: "A101", type: "Non-Duplex AC", available: true, amenities: "Only AC" },
@@ -26,10 +27,10 @@ const guestHouseData = {
     ],
     nonAC: [
       { id: "MN-N1", number: "N101", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N2", number: "N102", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N3", number: "N103", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N4", number: "N104", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N5", number: "N105", type: "Non-AC", available: true, amenities: "Basic Room" },
+      { id: "MN-N2", number: "G-N102", type: "Non-AC", available: true, amenities: "Basic Room" },
+      { id: "MN-N3", number: "G-N103", type: "Non-AC", available: true, amenities: "Basic Room" },
+      { id: "MN-N4", number: "G-N104", type: "Non-AC", available: true, amenities: "Basic Room" },
+      { id: "MN-N5", number: "G-N105", type: "Non-AC", available: true, amenities: "Basic Room" },
     ],
   },
   "Steel House": {
@@ -63,19 +64,24 @@ export function GuestHouseSelection({
   bookingData,
   onContinue,
   onBack,
+  initialData,
 }: {
   bookingData: BookingData;
   onContinue: (data: any) => void;
   onBack: () => void;
+  initialData?: {
+    guestHouse?: string;
+    room?: any;
+  };
 }) {
-  const [selectedGuestHouse, setSelectedGuestHouse] = useState("Mohan Nagar")
+  const [selectedGuestHouse, setSelectedGuestHouse] = useState(initialData?.guestHouse || "Mohan Nagar")
   const [selectedRoom, setSelectedRoom] = useState<{
     id: string
     number: string
     type: string
     available: boolean
     amenities: string
-  } | null>(null)
+  } | null>(initialData?.room || null)
   const [error, setError] = useState("")
 
   const handleContinue = () => {
@@ -138,8 +144,8 @@ export function GuestHouseSelection({
                     <Button
                       variant={selectedGuestHouse === "Mohan Nagar" ? "default" : "outline"}
                       className={
-                        selectedGuestHouse === "Mohan Nagar" 
-                          ? "bg-[#002060] text-white" 
+                        selectedGuestHouse === "Mohan Nagar"
+                          ? "bg-[#002060] text-white"
                           : "border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
                       }
                       onClick={() => {
@@ -152,8 +158,8 @@ export function GuestHouseSelection({
                     <Button
                       variant={selectedGuestHouse === "Steel House" ? "default" : "outline"}
                       className={
-                        selectedGuestHouse === "Steel House" 
-                          ? "bg-[#002060] text-white" 
+                        selectedGuestHouse === "Steel House"
+                          ? "bg-[#002060] text-white"
                           : "border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
                       }
                       onClick={() => {
@@ -182,9 +188,8 @@ export function GuestHouseSelection({
                           {guestHouseData["Mohan Nagar"].duplexAC.map((room) => (
                             <div
                               key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${
-                                selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                              }`}
+                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
+                                }`}
                               onClick={() => room.available && setSelectedRoom(room)}
                             >
                               <div className="text-center">
@@ -205,9 +210,8 @@ export function GuestHouseSelection({
                           {guestHouseData["Mohan Nagar"].nonDuplexAC.map((room) => (
                             <div
                               key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${
-                                selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                              }`}
+                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
+                                }`}
                               onClick={() => room.available && setSelectedRoom(room)}
                             >
                               <div className="text-center">
@@ -228,9 +232,8 @@ export function GuestHouseSelection({
                           {guestHouseData["Mohan Nagar"].nonAC.map((room) => (
                             <div
                               key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${
-                                selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                              }`}
+                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
+                                }`}
                               onClick={() => room.available && setSelectedRoom(room)}
                             >
                               <div className="text-center">
@@ -260,9 +263,8 @@ export function GuestHouseSelection({
                           {guestHouseData["Steel House"].suites.map((room) => (
                             <div
                               key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${
-                                selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                              }`}
+                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
+                                }`}
                               onClick={() => room.available && setSelectedRoom(room)}
                             >
                               <div className="text-center">
@@ -283,9 +285,8 @@ export function GuestHouseSelection({
                           {guestHouseData["Steel House"].acRooms.map((room) => (
                             <div
                               key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${
-                                selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                              }`}
+                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
+                                }`}
                               onClick={() => room.available && setSelectedRoom(room)}
                             >
                               <div className="text-center">
@@ -321,7 +322,7 @@ export function GuestHouseSelection({
                     Back
                   </Button>
                   <Button onClick={handleContinue} className="bg-[#002060] hover:bg-[#003090] text-white" disabled={!selectedRoom}>
-                    Continue to Catering
+                    Continue to Payment
                   </Button>
                 </div>
               </div>

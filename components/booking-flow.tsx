@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { LoadingPage } from "./loading-page"
-import { Employee } from "../models/employee" 
+import { Employee } from "../models/employee"
 import { HeroPage } from "./hero-page"
 import { AdminLogin } from "./admin-login"
 import { EmployeeDetails } from "./employee-details"
@@ -11,6 +11,8 @@ import { GuestHouseSelection } from "./guest-house-selection"
 import { CateringPage } from "./catering-page"
 import { PaymentPage } from "./payment-page"
 import { ConfirmationPage } from "./confirmation-page"
+import { ReportPage } from "./report-page"
+import { BookingsDashboard } from "./bookings-dashboard"
 
 interface BookingFlowProps {
   onComplete: () => void;
@@ -30,9 +32,10 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
     paymentDetails?: string;
     checkIn?: string;
     checkOut?: string;
-    meals?: string; 
-    guestHouse?: string; 
-    room?: string; 
+    meals?: string;
+    guestHouse?: string;
+    room?: string;
+    payment?: any;
   }
 
   interface BookingData {
@@ -55,9 +58,41 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
 
   const [bookingData, setBookingData] = useState<LocalBookingData>({})
 
-  
+  // Initialize from sessionStorage on mount
+  useEffect(() => {
+    const savedStep = sessionStorage.getItem("currentBookingStep");
+    const savedData = sessionStorage.getItem("currentBookingData");
+    if (savedStep && savedStep !== "loading") {
+      setCurrentStep(savedStep);
+    }
+    if (savedData) {
+      try {
+        setBookingData(JSON.parse(savedData));
+      } catch (e) {
+        console.error("Failed to parse saved booking data", e);
+      }
+    }
+  }, []);
+
+  // Save to sessionStorage when state changes
+  useEffect(() => {
+    if (currentStep !== "loading") {
+      sessionStorage.setItem("currentBookingStep", currentStep);
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (Object.keys(bookingData).length > 0) {
+      sessionStorage.setItem("currentBookingData", JSON.stringify(bookingData));
+    }
+  }, [bookingData]);
+
+
   const handleLoadingComplete = () => {
-    setCurrentStep("hero")
+    // If not restored by useEffect (still loading)
+    if (!sessionStorage.getItem("currentBookingStep")) {
+      setCurrentStep("adminLogin")
+    }
   }
 
 
@@ -65,7 +100,7 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
     setCurrentStep("adminLogin")
   }
 
-  
+
   const handleAdminLogin = () => {
     setCurrentStep("employeeDetails")
   }
@@ -76,32 +111,39 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
   }
 
   const handleBookingDatesSubmit = (data: { employeeData: { name: string }; bookingType: string; bookingCharge: number; checkIn: Date; checkOut: Date; duration: number }) => {
-      setBookingData({
-          employeeData: data.employeeData,
-          bookingType: data.bookingType,
-          bookingCharge: data.bookingCharge,
-          startDate: data.checkIn.toISOString(),
-          endDate: data.checkOut.toISOString(),
-      })
-      setCurrentStep("guestHouseSelection")
+    setBookingData({
+      employeeData: data.employeeData,
+      bookingType: data.bookingType,
+      bookingCharge: data.bookingCharge,
+      startDate: data.checkIn.toISOString(),
+      endDate: data.checkOut.toISOString(),
+    })
+    setCurrentStep("guestHouseSelection")
   }
 
- 
+
   const handleGuestHouseSubmit = (data: { guestHouseId: string; guestHouseName: string }) => {
     setBookingData(data)
-    setCurrentStep("catering")
+    setCurrentStep("payment")
   }
 
-  
   const handleCateringSubmit = (data: { cateringDetails: string }) => {
     setBookingData(data)
     setCurrentStep("payment")
   }
 
-  
-  const handlePaymentComplete = (data: { paymentDetails: string }) => {
+
+  const handlePaymentComplete = (data: any) => {
     setBookingData(data)
     setCurrentStep("confirmation")
+  }
+
+  const handleAdminLoginBack = () => {
+    setCurrentStep("hero")
+  }
+
+  const handleEmployeeDetailsBack = () => {
+    setCurrentStep("adminLogin")
   }
 
   const handleBookingDatesBack = () => {
@@ -116,7 +158,11 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
     setCurrentStep("guestHouseSelection")
   }
   const handlePaymentBack = () => {
-    setCurrentStep("catering")
+    setCurrentStep("guestHouseSelection")
+  }
+
+  const handleConfirmationBack = () => {
+    setCurrentStep("payment")
   }
 
   const handleBookingComplete = async () => {
@@ -125,7 +171,7 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
       try {
         // Import the booking action
         const { createBookingAction } = await import('@/app/actions/booking-actions');
-        
+
         const bookingPayload = {
           employeeId: bookingData.employeeData.id || 'UNKNOWN',
           roomNumber: typeof bookingData.room === 'string' ? bookingData.room : (bookingData.room as any).number || 'N/A',
@@ -138,11 +184,11 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
           mealTotal: typeof bookingData.meals === 'string' ? parseFloat(bookingData.meals) || 0 : ((bookingData.meals as any)?.grandTotal?.total || 0),
           paymentMethod: 'card' as 'card' | 'salary'
         };
-        
+
         console.log('Saving booking:', bookingPayload);
-        
+
         const result = await createBookingAction(bookingPayload);
-        
+
         if (result.success) {
           console.log('✅ Booking saved successfully:', result.bookingId);
         } else {
@@ -152,11 +198,19 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
         console.error('Error saving booking:', error);
       }
     }
-    
-    onComplete()
+
+    // Go to final report page instead of immediately ending flow
+    setCurrentStep("report")
   }
 
-  
+  const handleReportComplete = () => {
+    setBookingData({})
+    sessionStorage.removeItem("currentBookingStep")
+    sessionStorage.removeItem("currentBookingData")
+    setCurrentStep("adminLogin")
+  }
+
+
   switch (currentStep) {
     case "loading":
       return <LoadingPage onComplete={handleLoadingComplete} />
@@ -165,10 +219,20 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
       return <HeroPage onProceed={handleHeroProceed} />
 
     case "adminLogin":
-      return <AdminLogin onLogin={handleAdminLogin} />
+      return <AdminLogin onLogin={handleAdminLogin} onViewBookings={() => setCurrentStep("bookingsDashboard")} />
+
+    case "bookingsDashboard":
+      return <BookingsDashboard onBack={() => setCurrentStep("adminLogin")} />
 
     case "employeeDetails":
-      return <EmployeeDetails onContinue={handleEmployeeDetailsSubmit} />
+      return <EmployeeDetails
+        onContinue={handleEmployeeDetailsSubmit}
+        onBack={handleEmployeeDetailsBack}
+        initialData={{
+          employeeData: bookingData.employeeData,
+          bookingType: bookingData.bookingType
+        }}
+      />
 
     case "bookingDates":
       return (
@@ -178,6 +242,10 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
           bookingCharge={bookingData.bookingCharge || 0}
           onContinue={handleBookingDatesSubmit}
           onBack={handleBookingDatesBack}
+          initialData={{
+            checkIn: bookingData.startDate || (bookingData.checkIn ? bookingData.checkIn.toString() : undefined),
+            checkOut: bookingData.endDate || (bookingData.checkOut ? bookingData.checkOut.toString() : undefined)
+          }}
         />
       )
 
@@ -197,6 +265,10 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
           }}
           onContinue={handleGuestHouseSubmit}
           onBack={handleGuestHouseBack}
+          initialData={{
+            guestHouse: bookingData.guestHouse,
+            room: bookingData.room
+          }}
         />
       )
 
@@ -208,11 +280,24 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
             checkIn: bookingData.startDate ? new Date(bookingData.startDate) : new Date(),
             checkOut: bookingData.endDate ? new Date(bookingData.endDate) : new Date(),
             meals: bookingData.meals
-              ? { selectedMeals: JSON.parse(bookingData.meals) }
+              ? (typeof bookingData.meals === 'string'
+                ? { selectedMeals: JSON.parse(bookingData.meals) }
+                : (bookingData.meals as any))
               : { selectedMeals: {} },
-          } as BookingData}
+            room: bookingData.room
+              ? { number: (typeof bookingData.room === 'string' ? bookingData.room : (bookingData.room as any).number || bookingData.room) }
+              : { number: "" }
+          } as any}
           onContinue={handleCateringSubmit}
           onBack={handleGuestHouseBack}
+          initialData={{
+            // Handle both stringified and object versions of meals
+            selectedMeals: bookingData.meals
+              ? (typeof bookingData.meals === 'string'
+                ? JSON.parse(bookingData.meals).selectedMeals
+                : (bookingData.meals as any).selectedMeals)
+              : undefined
+          }}
         />
       )
 
@@ -225,9 +310,9 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
             checkIn: bookingData.checkIn ? new Date(bookingData.checkIn) : new Date(),
             checkOut: bookingData.checkOut ? new Date(bookingData.checkOut) : new Date(),
             meals: bookingData.meals
-              ? (typeof bookingData.meals === 'string' 
-                  ? { grandTotal: { total: parseFloat(bookingData.meals) || 0 } }
-                  : bookingData.meals)
+              ? (typeof bookingData.meals === 'string'
+                ? { grandTotal: { total: parseFloat(bookingData.meals) || 0 } }
+                : bookingData.meals)
               : { grandTotal: { total: 0 } },
             employeeData: bookingData.employeeData || { name: "" },
             room: bookingData.room
@@ -245,9 +330,11 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
         <ConfirmationPage
           bookingData={{
             ...bookingData,
-            payment: bookingData.paymentDetails
-              ? JSON.parse(bookingData.paymentDetails)
-              : {
+            payment: bookingData.payment
+              ? bookingData.payment
+              : bookingData.paymentDetails
+                ? JSON.parse(bookingData.paymentDetails)
+                : {
                   method: "card",
                   roomCharges: 0,
                   mealCharges: 0,
@@ -266,6 +353,41 @@ export function BookingFlow({ onComplete }: BookingFlowProps) {
               : { number: "", type: "Standard" },
           }}
           onDone={handleBookingComplete}
+          onBack={handleConfirmationBack}
+        />
+      )
+
+    case "report":
+      return (
+        <ReportPage
+          bookingData={{
+            ...bookingData,
+            payment: bookingData.payment
+              ? bookingData.payment
+              : bookingData.paymentDetails
+                ? JSON.parse(bookingData.paymentDetails)
+                : {
+                  method: "card",
+                  roomCharges: 0,
+                  mealCharges: 0,
+                  totalCharges: 0,
+                },
+            bookingType: (bookingData.bookingType as "personal" | "official") || "personal",
+            checkIn: bookingData.startDate ? new Date(bookingData.startDate) : new Date(),
+            checkOut: bookingData.endDate ? new Date(bookingData.endDate) : new Date(),
+            employeeData: (bookingData.employeeData as any) || { name: "", id: "", designation: "", department: "" },
+            guestHouse: bookingData.guestHouse || "",
+            room: bookingData.room
+              ? { number: (typeof bookingData.room === 'string' ? bookingData.room : (bookingData.room as any).number || bookingData.room), type: (bookingData.room as any).type || "Standard" }
+              : { number: "", type: "Standard" },
+            meals: bookingData.meals
+              ? (typeof bookingData.meals === 'string'
+                ? { selectedMeals: JSON.parse(bookingData.meals).selectedMeals || {} }
+                : (bookingData.meals as any))
+              : { selectedMeals: {} },
+          }}
+          onDone={handleReportComplete}
+          onBack={() => setCurrentStep("confirmation")}
         />
       )
 

@@ -69,12 +69,28 @@ interface BookingData {
   }
 }
 
-export function CateringPage({ bookingData, onContinue, onBack }: { bookingData: BookingData; onContinue: (data: any) => void; onBack: () => void }) {
+export function CateringPage({
+  bookingData,
+  onContinue,
+  onBack,
+  initialData
+}: {
+  bookingData: BookingData;
+  onContinue: (data: any) => void;
+  onBack: () => void;
+  initialData?: {
+    selectedMeals?: {
+      breakfast: string[];
+      lunch: string[];
+      dinner: string[];
+    }
+  }
+}) {
   const [selectedMeals, setSelectedMeals] = useState<{
     breakfast: string[]
     lunch: string[]
     dinner: string[]
-  }>({
+  }>(initialData?.selectedMeals || {
     breakfast: [],
     lunch: [],
     dinner: [],
@@ -112,18 +128,18 @@ export function CateringPage({ bookingData, onContinue, onBack }: { bookingData:
     })
   }
 
- 
+
   useEffect(() => {
     const calculateMealTotal = (mealType: keyof typeof mealOptions) => {
       let baseAmount = 0
       let gst = 0
 
       selectedMeals[mealType].forEach((itemId: string) => {
-        
+
         let item = null
 
         if (mealType === "breakfast" || mealType === "dinner") {
-         
+
           item =
             mealOptions[mealType].veg.find((i) => i.id === itemId) ||
             mealOptions[mealType].nonVeg.find((i) => i.id === itemId) ||
@@ -132,31 +148,31 @@ export function CateringPage({ bookingData, onContinue, onBack }: { bookingData:
           if (item) {
             baseAmount += item.price
 
-            
+
             if (itemId.startsWith("bb") || itemId.startsWith("db")) {
-              
+
               gst += item.price * 0.2
             } else {
-              
+
               gst += item.price * 0.5
             }
           }
         } else if (mealType === "lunch") {
-          
+
           item =
             mealOptions[mealType].veg.find((i) => i.id === itemId) ||
             mealOptions[mealType].nonVeg.find((i) => i.id === itemId)
 
           if (item) {
-            
-            const priceWithoutGST = item.price / 1.18 
+
+            const priceWithoutGST = item.price / 1.18
             baseAmount += priceWithoutGST
             gst += item.price - priceWithoutGST
           }
         }
       })
 
-      
+
       baseAmount *= days
       gst *= days
 
@@ -247,7 +263,7 @@ export function CateringPage({ bookingData, onContinue, onBack }: { bookingData:
                     Please select the meals you would like to have during your stay. The prices shown are per day.
                   </p>
 
-                  
+
                   <Card>
                     <CardHeader className="bg-blue-50 py-3">
                       <CardTitle className="text-[#002060] text-lg">Breakfast</CardTitle>
