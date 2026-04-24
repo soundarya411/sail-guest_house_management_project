@@ -6,15 +6,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ClipboardList } from "lucide-react"
+import { ClipboardList, UtensilsCrossed } from "lucide-react"
 
 interface AdminLoginProps {
   onLogin: () => void;
   onBack?: () => void;
   onViewBookings?: () => void;
+  onViewBoardingBookings?: () => void;
+  onBoarding?: () => void;
 }
 
-export function AdminLogin({ onLogin, onBack, onViewBookings }: AdminLoginProps) {
+export function AdminLogin({ onLogin, onBack, onViewBookings, onViewBoardingBookings, onBoarding }: AdminLoginProps) {
   const [adminId, setAdminId] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -82,7 +84,7 @@ export function AdminLogin({ onLogin, onBack, onViewBookings }: AdminLoginProps)
         // Store hardcoded user data
         localStorage.setItem('userData', JSON.stringify({
           employeeId: adminId,
-          name: adminId === 'SAIL_ADMIN' ? 'SAIL Administrator' :
+          name: adminId === 'SAIL_ADMIN' ? 'SAIL Admin' :
             adminId === 'ADMIN001' ? 'System Administrator' :
               adminId === 'EMP001' ? 'Employee User' :
                 adminId === 'ADMIN' ? 'Admin User' :
@@ -106,17 +108,7 @@ export function AdminLogin({ onLogin, onBack, onViewBookings }: AdminLoginProps)
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-white p-4 relative">
-      {/* Top Right Bookings Box */}
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-        <Button
-          variant="outline"
-          className="flex items-center gap-2 border-[1.5px] border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
-          onClick={onViewBookings}
-        >
-          <ClipboardList className="h-4 w-4" />
-          <span>Bookings</span>
-        </Button>
-      </div>
+      {/* SAIL Login Branding */}
 
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
@@ -125,7 +117,7 @@ export function AdminLogin({ onLogin, onBack, onViewBookings }: AdminLoginProps)
 
         <Card>
           <CardHeader className="bg-[#f0f4fa]">
-            <CardTitle className="text-[#002060] text-center">Admin login</CardTitle>
+            <CardTitle className="text-[#002060] text-center">Admin Login</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">

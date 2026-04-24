@@ -5,12 +5,10 @@ export const metadata: Metadata = {
   title: 'SAIL-GUEST',
   description: 'SAIL Guest House Management System',
   icons: {
-    icon: '/sail-logo.png', 
+    icon: '/sail-logo.png',
     apple: '/sail-logo.png',
   },
   manifest: '/manifest.json',
-  themeColor: '#002060', 
-  viewport: 'width=device-width, initial-scale=1',
   openGraph: {
     title: 'SAIL-GUEST',
     description: 'SAIL Guest House Management System',
@@ -25,14 +23,20 @@ export const metadata: Metadata = {
   },
 }
 
+export const viewport = {
+  themeColor: '#002060',
+  width: 'device-width',
+  initialScale: 1,
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <body suppressHydrationWarning={true}>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   )
 }

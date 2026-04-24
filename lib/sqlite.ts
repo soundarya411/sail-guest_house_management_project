@@ -37,7 +37,7 @@ function initializeTables() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       number TEXT UNIQUE NOT NULL,
       type TEXT NOT NULL CHECK (type IN ('Standard', 'Deluxe', 'Suite')),
-      guestHouse TEXT NOT NULL CHECK (guestHouse IN ('Mohan Nagar', 'Steel House')),
+      guestHouse TEXT NOT NULL CHECK (guestHouse IN ('Mohan Nagar', 'Stainless House')),
       price INTEGER NOT NULL,
       available BOOLEAN DEFAULT 1,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -112,9 +112,9 @@ async function seedInitialData() {
       { number: '101', type: 'Standard', guestHouse: 'Mohan Nagar', price: 1500 },
       { number: '102', type: 'Deluxe', guestHouse: 'Mohan Nagar', price: 2000 },
       { number: '103', type: 'Suite', guestHouse: 'Mohan Nagar', price: 3000 },
-      { number: '201', type: 'Standard', guestHouse: 'Steel House', price: 1500 },
-      { number: '202', type: 'Deluxe', guestHouse: 'Steel House', price: 2000 },
-      { number: '203', type: 'Suite', guestHouse: 'Steel House', price: 3000 },
+      { number: '201', type: 'Standard', guestHouse: 'Stainless House', price: 1500 },
+      { number: '202', type: 'Deluxe', guestHouse: 'Stainless House', price: 2000 },
+      { number: '203', type: 'Suite', guestHouse: 'Stainless House', price: 3000 },
     ];
 
     const insertRoom = db.prepare(`

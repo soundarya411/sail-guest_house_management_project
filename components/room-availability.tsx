@@ -56,7 +56,7 @@ export function RoomAvailability() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="bg-blue-50">
-            <CardTitle className="text-blue-700">Steel House</CardTitle>
+            <CardTitle className="text-blue-700">Stainless House</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
             <div className="space-y-4">
@@ -110,7 +110,7 @@ export function RoomAvailability() {
                 <Label>Room Details</Label>
                 <p className="text-sm">
                   {selectedRoom.type} Room {selectedRoom.number} in{" "}
-                  {selectedRoom.id.startsWith("S") ? "Steel House" : "Mohan Nagar House"}
+                  {selectedRoom.id.startsWith("S") ? "Stainless House" : "Mohan Nagar House"}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-4">

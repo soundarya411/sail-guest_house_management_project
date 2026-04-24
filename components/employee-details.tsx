@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { HelpCircle } from "lucide-react"
+import { HelpCircle, ClipboardList } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { fetchEmployeeAction } from "@/app/actions/employee-actions"
+import { Employee } from "../models/employee"
 
 interface EmployeeDetailsProps {
   onContinue: (data: { employeeData: Employee; bookingType: string; bookingCharge: number }) => void;
@@ -19,20 +20,12 @@ interface EmployeeDetailsProps {
     employeeData?: Employee;
     bookingType?: string;
   };
+  onViewBookings?: () => void;
 }
 
-interface Employee {
-  id: string
-  name: string
-  department: string
-  designation: string
-  aadharId: string
-  phoneNumber: string
-  address: string
-  email: string
-}
+// Local interface removed, using import from ../models/employee
 
-export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDetailsProps) {
+export function EmployeeDetails({ onContinue, onBack, initialData, onViewBookings }: EmployeeDetailsProps) {
   const [employeeId, setEmployeeId] = useState(initialData?.employeeData?.id || "")
   const [bookingType, setBookingType] = useState(initialData?.bookingType || "personal")
 
@@ -43,10 +36,11 @@ export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDet
     initialData?.employeeData ? getGuestHouseRecommendation(initialData.employeeData.designation) : ""
   )
 
-  function getGuestHouseRecommendation(designation: string) {
+  function getGuestHouseRecommendation(designation: string | undefined) {
+    if (!designation) return "Mohan Nagar"; // Default fallback
     const seniorDesignations = ['GM', 'President', 'General Manager', 'Chief Executive'];
     return seniorDesignations.some(d => designation.toLowerCase().includes(d.toLowerCase()))
-      ? "Steel House"
+      ? "Stainless House"
       : "Mohan Nagar";
   }
 
@@ -116,16 +110,28 @@ export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDet
     onContinue({
       employeeData,
       bookingType,
-      bookingCharge: bookingType === "personal" ? 2000 : 2500,
+      bookingCharge: bookingType === "company" ? 0 : (bookingType === "personal" ? 2000 : 2500),
     })
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <header className="bg-white shadow-sm sticky top-0 z-50 py-4">
-        <div className="container mx-auto px-4 flex items-center">
-          <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
-          <h1 className="text-xl font-bold text-[#002060] ml-4">Guest House Management System</h1>
+        <div className="container mx-auto px-4 flex justify-between items-center">
+          <div className="flex items-center">
+            <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
+            <h1 className="text-xl font-bold text-[#002060] ml-4 hidden sm:block">Guest House Management System</h1>
+          </div>
+          {onViewBookings && (
+            <Button
+              variant="outline"
+              className="border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
+              onClick={onViewBookings}
+            >
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Bookings
+            </Button>
+          )}
         </div>
       </header>
 
@@ -196,13 +202,13 @@ export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDet
                         </div>
                       </div>
 
-                      <Alert className={recommendation === "Steel House" ? "bg-blue-50" : "bg-green-50"}>
+                      <Alert className={recommendation === "Stainless House" ? "bg-blue-50" : "bg-green-50"}>
                         <AlertDescription className="text-sm">
                           <span className="font-medium">Recommended Guest House: </span>
                           {recommendation}
-                          {recommendation === "Steel House" ? (
+                          {recommendation === "Stainless House" ? (
                             <p className="mt-1 text-xs text-gray-600">
-                              Based on your senior designation, we recommend the premium Steel House accommodation.
+                              Based on your senior designation, we recommend the premium Stainless House accommodation.
                             </p>
                           ) : (
                             <p className="mt-1 text-xs text-gray-600">
@@ -244,6 +250,10 @@ export function EmployeeDetails({ onContinue, onBack, initialData }: EmployeeDet
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="official" id="official" />
                       <Label htmlFor="official">Official Booking</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="company" id="company" />
+                      <Label htmlFor="company">Company Guest</Label>
                     </div>
                   </RadioGroup>
                 </div>

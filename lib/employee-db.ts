@@ -1,23 +1,18 @@
 // Direct database connection for employee lookup
-import mysql from 'mysql2/promise';
+import getConnection from './mysql';
 
 export async function getEmployeeFromDatabase(employeeId: string) {
   try {
     console.log('Direct DB call for:', employeeId);
-    
-    const connection = await mysql.createConnection({
-      host: 'localhost',
-      user: 'root',
-      password: '',
-      database: 'sail_guesthouse'
-    });
+
+    const connection = await getConnection();
 
     const [rows] = await connection.execute(
       'SELECT employeeId, name, role, department, phone, email, address, dateOfJoining, createdAt FROM users WHERE employeeId = ?',
       [employeeId]
     );
 
-    await connection.end();
+    // connection.end() removed since we use a pool
     console.log('DB result:', rows);
 
     if (!rows || (rows as any[]).length === 0) {
@@ -43,9 +38,9 @@ export async function getEmployeeFromDatabase(employeeId: string) {
 
   } catch (error) {
     console.error('Database connection error:', error);
-    return { 
-      success: false, 
-      error: 'Database connection failed' 
+    return {
+      success: false,
+      error: 'Database connection failed'
     };
   }
 }

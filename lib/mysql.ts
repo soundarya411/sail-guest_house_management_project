@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise';
 
 // XAMPP MySQL connection configuration
 const dbConfig = {
-  host: 'localhost',
+  host: '127.0.0.1',
   user: 'root',
   password: '', // Default XAMPP password is empty
   database: 'sail_guesthouse',
@@ -14,9 +14,19 @@ const dbConfig = {
 
 let pool: mysql.Pool | null = null;
 
+declare global {
+  var mysqlPool: mysql.Pool | undefined;
+}
+
 export async function getConnection() {
+  if (global.mysqlPool) {
+    pool = global.mysqlPool;
+    return pool;
+  }
+
   if (!pool) {
     pool = mysql.createPool(dbConfig);
+    global.mysqlPool = pool;
     await initializeDatabase();
   }
   return pool;
@@ -67,7 +77,7 @@ async function createTables() {
       id INT AUTO_INCREMENT PRIMARY KEY,
       number VARCHAR(20) UNIQUE NOT NULL,
       type ENUM('Standard', 'Deluxe', 'Suite') NOT NULL,
-      guestHouse ENUM('Mohan Nagar', 'Steel House') NOT NULL,
+      guestHouse ENUM('Mohan Nagar', 'Stainless House') NOT NULL,
       price DECIMAL(10,2) NOT NULL,
       available BOOLEAN DEFAULT TRUE,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -77,6 +87,7 @@ async function createTables() {
     // Bookings table
     `CREATE TABLE IF NOT EXISTS bookings (
       id INT AUTO_INCREMENT PRIMARY KEY,
+      displayBookingId VARCHAR(20),
       userId INT NOT NULL,
       roomId INT NOT NULL,
       checkIn DATE NOT NULL,
@@ -99,11 +110,41 @@ async function createTables() {
       category ENUM('breakfast', 'lunch', 'dinner', 'snacks') NOT NULL,
       available BOOLEAN DEFAULT TRUE,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // Boarding bookings table
+    `CREATE TABLE IF NOT EXISTS boarding_bookings (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      displayBookingId VARCHAR(20),
+      guest_name VARCHAR(100) NOT NULL,
+      guest_id VARCHAR(100) NOT NULL,
+      mobile_number VARCHAR(15) NOT NULL,
+      address TEXT NOT NULL,
+      meal_items TEXT NOT NULL,
+      subtotal DECIMAL(10,2) NOT NULL,
+      gst_total DECIMAL(10,2) NOT NULL,
+      total_amount DECIMAL(10,2) NOT NULL,
+      payment_method ENUM('cash', 'card') NOT NULL,
+      status VARCHAR(50) DEFAULT 'confirmed',
+      room_number VARCHAR(50),
+      guest_house VARCHAR(100),
+      number_of_days INT DEFAULT 1,
+      booked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`
   ];
 
   for (const table of tables) {
     await pool.execute(table);
+  }
+
+  // Handle migrations for existing tables
+  try {
+    await pool.execute(`ALTER TABLE boarding_bookings ADD COLUMN room_number VARCHAR(50) AFTER status`);
+    await pool.execute(`ALTER TABLE boarding_bookings ADD COLUMN guest_house VARCHAR(100) AFTER room_number`);
+    await pool.execute(`ALTER TABLE boarding_bookings ADD COLUMN number_of_days INT DEFAULT 1 AFTER guest_house`);
+    console.log('✅ Boarding bookings table migrated');
+  } catch (e) {
+    // Ignore if columns already exist
   }
 }
 
@@ -126,7 +167,7 @@ async function seedData() {
       ];
 
       const bcrypt = await import('bcryptjs');
-      
+
       for (const user of users) {
         const hashedPassword = await bcrypt.default.hash(user[1] as string, 12);
         await pool.execute(
@@ -140,15 +181,15 @@ async function seedData() {
 
     // Check if rooms exist
     const [roomsExist] = await pool.execute('SELECT COUNT(*) as count FROM rooms');
-    
+
     if ((roomsExist as any)[0].count === 0) {
       const rooms = [
         ['101', 'Standard', 'Mohan Nagar', 1500.00],
         ['102', 'Deluxe', 'Mohan Nagar', 2000.00],
         ['103', 'Suite', 'Mohan Nagar', 3000.00],
-        ['201', 'Standard', 'Steel House', 1500.00],
-        ['202', 'Deluxe', 'Steel House', 2000.00],
-        ['203', 'Suite', 'Steel House', 3000.00],
+        ['201', 'Standard', 'Stainless House', 1500.00],
+        ['202', 'Deluxe', 'Stainless House', 2000.00],
+        ['203', 'Suite', 'Stainless House', 3000.00],
       ];
 
       for (const room of rooms) {
@@ -163,7 +204,7 @@ async function seedData() {
 
     // Seed meals
     const [mealsExist] = await pool.execute('SELECT COUNT(*) as count FROM meals');
-    
+
     if ((mealsExist as any)[0].count === 0) {
       const meals = [
         ['South Indian Breakfast', 'Idli, Vada, Sambar, Chutney', 150.00, 'breakfast'],
@@ -195,12 +236,12 @@ export const UserDB = {
     const pool = await getConnection();
     const bcrypt = await import('bcryptjs');
     const hashedPassword = await bcrypt.default.hash(userData.password, 12);
-    
+
     const [result] = await pool.execute(
       'INSERT INTO users (employeeId, password, name, role) VALUES (?, ?, ?, ?)',
       [userData.employeeId, hashedPassword, userData.name, userData.role || 'employee']
     );
-    
+
     return { id: (result as any).insertId, ...userData };
   },
 
@@ -260,7 +301,7 @@ export const RoomDB = {
       'INSERT INTO rooms (number, type, guestHouse, price) VALUES (?, ?, ?, ?)',
       [roomData.number, roomData.type, roomData.guestHouse, roomData.price]
     );
-    
+
     return { id: (result as any).insertId, ...roomData, available: true };
   }
 };
@@ -273,7 +314,7 @@ export const BookingDB = {
       'INSERT INTO bookings (userId, roomId, checkIn, checkOut, guests, totalAmount) VALUES (?, ?, ?, ?, ?, ?)',
       [bookingData.userId, bookingData.roomId, bookingData.checkIn, bookingData.checkOut, bookingData.guests, bookingData.totalAmount]
     );
-    
+
     return { id: (result as any).insertId, ...bookingData, status: 'confirmed' };
   },
 

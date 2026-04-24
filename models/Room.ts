@@ -14,7 +14,7 @@ const roomSchema = new mongoose.Schema({
   guestHouse: {
     type: String,
     required: true,
-    enum: ['Mohan Nagar', 'Steel House']
+    enum: ['Mohan Nagar', 'Stainless House']
   },
   price: { 
     type: Number, 

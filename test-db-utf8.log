@@ -1,0 +1,18 @@
+﻿≡ƒöì Testing XAMPP MySQL connection...
+node : Γ¥î Connection 
+failed: 
+At line:1 char:1
++ node test-db.js > 
+test-db.log 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~
+    + CategoryInfo           
+   : NotSpecifi    ed: (Γ¥î 
+Connectio    n failed: 
+:String)     [], 
+RemoteExcepti    on
+    + FullyQualifiedEr    
+rorId : NativeComm    
+andError
+ 
+≡ƒÆí Make sure XAMPP MySQL is running and sail_guesthouse database exists

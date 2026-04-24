@@ -4,7 +4,7 @@ import { useRef } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Check, Download, Printer } from "lucide-react"
+import { Check, Download, Printer, ClipboardList } from "lucide-react"
 import { format } from "date-fns"
 import { toPng } from "html-to-image"
 
@@ -22,7 +22,7 @@ interface BookingData {
   room: {
     number: string;
     type: string;
-  };
+  } | any[];
   meals: {
     selectedMeals: Record<string, number[]>;
   };
@@ -40,17 +40,18 @@ export function ConfirmationPage({
   bookingData,
   onDone,
   onBack,
+  onViewBookings,
 }: {
   bookingData: BookingData;
   onDone: () => void;
   onBack?: () => void;
+  onViewBookings?: () => void;
 }) {
   const receiptRef = useRef<HTMLDivElement | null>(null)
 
 
-  const bookingId = `SAIL${Math.floor(Math.random() * 10000)
-    .toString()
-    .padStart(4, "0")}`
+  const guestHousePrefix = bookingData.guestHouse?.toLowerCase().includes("stainless") ? "SH" : "MNH"
+  const bookingId = `${guestHousePrefix}${Math.floor(Math.random() * 10000).toString().padStart(4, "0")}`
 
   const days = Math.ceil((bookingData.checkOut.getTime() - bookingData.checkIn.getTime()) / (1000 * 60 * 60 * 24))
 
@@ -109,9 +110,21 @@ export function ConfirmationPage({
         }
       `}} />
       <header className="bg-white shadow-sm sticky top-0 z-50 py-4 print:hidden">
-        <div className="container mx-auto px-4 flex items-center">
-          <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
-          <h1 className="text-xl font-bold text-[#002060] ml-4">Guest House Management System</h1>
+        <div className="container mx-auto px-4 flex justify-between items-center">
+          <div className="flex items-center">
+            <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
+            <h1 className="text-xl font-bold text-[#002060] ml-4 hidden sm:block">Guest House Management System</h1>
+          </div>
+          {onViewBookings && (
+            <Button
+              variant="outline"
+              className="border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
+              onClick={onViewBookings}
+            >
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Bookings
+            </Button>
+          )}
         </div>
       </header>
 
@@ -193,11 +206,11 @@ export function ConfirmationPage({
                     </div>
                     <div>
                       <span className="text-gray-600">Room Number:</span>
-                      <span className="font-medium ml-2">{bookingData.room.number}</span>
+                      <span className="font-medium ml-2">{Array.isArray(bookingData.room) ? bookingData.room.map(r => r.number).join(', ') : bookingData.room?.number || ''}</span>
                     </div>
                     <div>
                       <span className="text-gray-600">Room Type:</span>
-                      <span className="font-medium ml-2">{bookingData.room.type}</span>
+                      <span className="font-medium ml-2">{Array.isArray(bookingData.room) ? bookingData.room.map(r => r.type).join(', ') : bookingData.room?.type || ''}</span>
                     </div>
                     <div>
                       <span className="text-gray-600">Duration:</span>

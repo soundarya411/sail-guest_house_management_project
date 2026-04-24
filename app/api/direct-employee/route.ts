@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import getConnection from '@/lib/mysql';
 
 export async function POST(request: NextRequest) {
   try {
@@ -6,22 +7,14 @@ export async function POST(request: NextRequest) {
     console.log('Direct Employee API called for:', employeeId);
 
     if (!employeeId) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Employee ID is required' 
+      return NextResponse.json({
+        success: false,
+        error: 'Employee ID is required'
       }, { status: 400 });
     }
 
-    // Import mysql2 dynamically to avoid any compilation issues
-    const mysql = require('mysql2/promise');
-
     // Connect to XAMPP MySQL database
-    const connection = await mysql.createConnection({
-      host: 'localhost',
-      user: 'root',
-      password: '',
-      database: 'sail_guesthouse'
-    });
+    const connection = await getConnection();
 
     // Fetch employee from database
     const [rows] = await connection.execute(
@@ -29,17 +22,17 @@ export async function POST(request: NextRequest) {
       [employeeId]
     );
 
-    await connection.end();
+    // connection.end() removed since we use a pool
     console.log('Direct API Database result:', rows);
 
-    if (!rows || rows.length === 0) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Employee not found in database' 
+    if (!rows || (rows as any[]).length === 0) {
+      return NextResponse.json({
+        success: false,
+        error: 'Employee not found in database'
       }, { status: 404 });
     }
 
-    const employee = rows[0];
+    const employee = (rows as any[])[0];
 
     return NextResponse.json({
       success: true,

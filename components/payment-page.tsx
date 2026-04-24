@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { format } from "date-fns"
+import { ClipboardList } from "lucide-react"
 
 interface BookingData {
   checkIn: Date;
@@ -22,10 +23,19 @@ interface BookingData {
   employeeData: {
     name: string;
   };
+  bookingType: string;
+  guestDetails?: {
+    adults: number;
+    children: number;
+    childrenAbove10: number;
+    singleOccupancy: number;
+    doubleOccupancy: number;
+  };
   guestHouse: string;
   room: {
     number: string;
-  };
+    type: string;
+  } | any[];
 }
 
 interface PaymentPageProps {
@@ -35,18 +45,58 @@ interface PaymentPageProps {
   initialData?: {
     method?: string;
   };
+  onViewBookings?: () => void;
 }
 
-export function PaymentPage({ bookingData, onContinue, onBack, initialData }: PaymentPageProps) {
+export function PaymentPage({ bookingData, onContinue, onBack, initialData, onViewBookings }: PaymentPageProps) {
   const [paymentMethod, setPaymentMethod] = useState(initialData?.method || "card")
   const [showCancellationPolicy, setShowCancellationPolicy] = useState(false)
   const [error, setError] = useState("")
 
 
-  const days = Math.ceil((bookingData.checkOut.getTime() - bookingData.checkIn.getTime()) / (1000 * 60 * 60 * 24))
-  const roomCharges = bookingData.bookingCharge * days
+  const days = Math.ceil((bookingData.checkOut.getTime() - bookingData.checkIn.getTime()) / (1000 * 60 * 60 * 24)) || 1
+  
+  const getPrices = () => {
+    const house = bookingData.guestHouse;
+    const bType = bookingData.bookingType;
+    const roomType = Array.isArray(bookingData.room) ? (bookingData.room[0]?.type || "") : (bookingData.room as any)?.type || "";
+    const isAC = roomType.toUpperCase().includes("AC") && !roomType.toUpperCase().includes("NON AC");
+    const isSuite = roomType.toUpperCase().includes("SUITE");
 
-  const mealCharges = bookingData.meals.grandTotal.total
+    if (bType === "company") return { single: 0, double: 0 };
+
+    if (house === "Stainless House") {
+      if (bType === "personal") {
+        if (isSuite) return { single: 4550, double: 4550 };
+        return { single: 1600, double: 2000 };
+      } else { // official
+        return { single: 1480, double: 1830 };
+      }
+    } else { // Mohan Nagar
+      if (bType === "personal") {
+        if (isAC) return { single: 1000, double: 1200 };
+        return { single: 600, double: 900 };
+      } else { // official
+        if (isAC) return { single: 1030, double: 1430 };
+        return { single: 730, double: 1030 };
+      }
+    }
+  };
+
+  const prices = getPrices();
+  const singleRooms = bookingData.guestDetails?.singleOccupancy || 0;
+  const doubleRooms = bookingData.guestDetails?.doubleOccupancy || 0;
+  const childAbove10 = bookingData.guestDetails?.childrenAbove10 || 0;
+
+  const roomCharges = (
+    (singleRooms * prices.single) + 
+    (doubleRooms * prices.double) + 
+    (childAbove10 * 0.5 * prices.single)
+  ) * days;
+
+  const mealCharges = bookingData.meals?.grandTotal?.total && !isNaN(bookingData.meals.grandTotal.total)
+    ? bookingData.meals.grandTotal.total
+    : 0
 
   const totalCharges = roomCharges + mealCharges
 
@@ -69,9 +119,21 @@ export function PaymentPage({ bookingData, onContinue, onBack, initialData }: Pa
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <header className="bg-white shadow-sm sticky top-0 z-50 py-4">
-        <div className="container mx-auto px-4 flex items-center">
-          <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
-          <h1 className="text-xl font-bold text-[#002060] ml-4">Guest House Management System</h1>
+        <div className="container mx-auto px-4 flex justify-between items-center">
+          <div className="flex items-center">
+            <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
+            <h1 className="text-xl font-bold text-[#002060] ml-4 hidden sm:block">Guest House Management System</h1>
+          </div>
+          {onViewBookings && (
+            <Button
+              variant="outline"
+              className="border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
+              onClick={onViewBookings}
+            >
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Bookings
+            </Button>
+          )}
         </div>
       </header>
 
@@ -91,9 +153,18 @@ export function PaymentPage({ bookingData, onContinue, onBack, initialData }: Pa
                       <p className="font-medium">{bookingData.employeeData.name}</p>
                     </div>
                     <div>
+                      <p className="text-gray-600">Booking Type</p>
+                      <p className="font-medium capitalize">
+                        {bookingData.bookingType === 'company' ? 'Company Guest'
+                          : bookingData.bookingType === 'official' ? 'Official'
+                          : bookingData.bookingType === 'personal' ? 'Personal'
+                          : bookingData.bookingType || 'Personal'}
+                      </p>
+                    </div>
+                    <div>
                       <p className="text-gray-600">Guest House & Room</p>
                       <p className="font-medium">
-                        {bookingData.guestHouse} - {bookingData.room.number}
+                        {bookingData.guestHouse} - {Array.isArray(bookingData.room) ? bookingData.room.map(r => r.number).join(', ') : bookingData.room?.number || ''}
                       </p>
                     </div>
                     <div>
@@ -112,13 +183,18 @@ export function PaymentPage({ bookingData, onContinue, onBack, initialData }: Pa
                     <CardTitle className="text-[#002060] text-lg">Charges Breakdown</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-4">
-                    <div className="space-y-4">
-                      <div className="flex justify-between">
-                        <span>
-                          Room Charges ({days} days × ₹{bookingData.bookingCharge}):
-                        </span>
-                        <span className="font-medium">₹{roomCharges}</span>
-                      </div>
+                      <div className="space-y-4">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <p>Room Charges Breakdown ({days} days):</p>
+                            <ul className="text-xs text-gray-500 list-disc pl-4 mt-1">
+                              {singleRooms > 0 && <li>Single Occupancy: {singleRooms} × ₹{prices.single} = ₹{singleRooms * prices.single}</li>}
+                              {doubleRooms > 0 && <li>Double Occupancy: {doubleRooms} × ₹{prices.double} = ₹{doubleRooms * prices.double}</li>}
+                              {childAbove10 > 0 && <li>Child (&gt;10yr): {childAbove10} × ₹{prices.single * 0.5} = ₹{childAbove10 * 0.5 * prices.single}</li>}
+                            </ul>
+                          </div>
+                          <span className="font-medium">₹{roomCharges}</span>
+                        </div>
 
                       <div className="flex justify-between">
                         <span>Meal Charges:</span>

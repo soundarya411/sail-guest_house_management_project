@@ -1,25 +1,17 @@
 'use server'
 
+import getConnection from '@/lib/mysql';
+
 export async function fetchEmployeeAction(employeeId: string) {
-  // Import mysql2 dynamically to avoid hydration issues
-  const mysql = await import('mysql2/promise');
-  
   try {
     console.log('Server action called for:', employeeId);
-    
-    const connection = await mysql.default.createConnection({
-      host: 'localhost',
-      user: 'root',
-      password: '',
-      database: 'sail_guesthouse'
-    });
 
-    const [rows] = await connection.execute(
+    const pool = await getConnection();
+
+    const [rows] = await pool.execute(
       'SELECT employeeId, name, role, department, phone, email, address, dateOfJoining, createdAt FROM users WHERE employeeId = ?',
       [employeeId]
     );
-
-    await connection.end();
 
     if (!rows || (rows as any[]).length === 0) {
       return { success: false, error: 'Employee not found' };
@@ -44,9 +36,9 @@ export async function fetchEmployeeAction(employeeId: string) {
 
   } catch (error) {
     console.error('Server action database error:', error);
-    return { 
-      success: false, 
-      error: 'Database connection failed' 
+    return {
+      success: false,
+      error: 'Database connection failed'
     };
   }
 }

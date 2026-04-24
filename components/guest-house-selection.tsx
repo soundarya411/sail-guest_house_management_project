@@ -1,63 +1,28 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { format } from "date-fns"
+import { Employee } from "../models/employee"
+import { ClipboardList } from "lucide-react"
+import { guestHouseData } from "@/lib/guest-house-data"
 
 
-const guestHouseData = {
-  "Mohan Nagar": {
-    duplexAC: [
-      { id: "MN-D1", number: "G-D101", type: "", available: true, amenities: "Indian Closet Broken" },
-
-      { id: "MN-D3", number: "D103", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
-      { id: "MN-D4", number: "D104", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
-      { id: "MN-D5", number: "D105", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
-      { id: "MN-D6", number: "D106", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" },
-      { id: "MN-D7", number: "D107", type: "Duplex AC", available: true, amenities: "AC + Geyser + TV" }
-    ],
-    nonDuplexAC: [
-      { id: "MN-A1", number: "A101", type: "Non-Duplex AC", available: true, amenities: "Only AC" },
-      { id: "MN-A2", number: "A102", type: "Non-Duplex AC", available: true, amenities: "Only AC" },
-      { id: "MN-A3", number: "A103", type: "Non-Duplex AC", available: true, amenities: "Only AC" },
-      { id: "MN-A4", number: "A104", type: "Non-Duplex AC", available: true, amenities: "Only AC" },
-    ],
-    nonAC: [
-      { id: "MN-N1", number: "N101", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N2", number: "G-N102", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N3", number: "G-N103", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N4", number: "G-N104", type: "Non-AC", available: true, amenities: "Basic Room" },
-      { id: "MN-N5", number: "G-N105", type: "Non-AC", available: true, amenities: "Basic Room" },
-    ],
-  },
-  "Steel House": {
-    suites: [
-      { id: "SH-S1", number: "S101", type: "Suite", available: true, amenities: "Premium Suite with all amenities" },
-      { id: "SH-S2", number: "S102", type: "Suite", available: true, amenities: "Premium Suite with all amenities" },
-      { id: "SH-S3", number: "S103", type: "Suite", available: true, amenities: "Premium Suite with all amenities" },
-    ],
-    acRooms: [
-      { id: "SH-A1", number: "A101", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A2", number: "A102", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A3", number: "A103", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A4", number: "A104", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A5", number: "A105", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A6", number: "A106", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A7", number: "A107", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-      { id: "SH-A8", number: "A108", type: "AC Room", available: true, amenities: "AC + TV + Geyser" },
-    ],
-  },
-}
 
 interface BookingData {
-  employeeData: {
+  employeeData?: Employee | {
     name: string;
   };
   checkIn: Date;
   checkOut: Date;
+  preferredFilter?: string | null;
+  meals?: any;
+  room?: any;
+  bookingType?: string;
+  bookingCharge?: number;
 }
 
 export function GuestHouseSelection({
@@ -65,6 +30,8 @@ export function GuestHouseSelection({
   onContinue,
   onBack,
   initialData,
+  onViewBookings,
+  isReservedUnlocked,
 }: {
   bookingData: BookingData;
   onContinue: (data: any) => void;
@@ -73,42 +40,133 @@ export function GuestHouseSelection({
     guestHouse?: string;
     room?: any;
   };
+  onViewBookings?: () => void;
+  isReservedUnlocked?: boolean;
 }) {
-  const [selectedGuestHouse, setSelectedGuestHouse] = useState(initialData?.guestHouse || "Mohan Nagar")
-  const [selectedRoom, setSelectedRoom] = useState<{
+  const RESERVED_ROOM_IDS = [
+    "MN-G1", "MN-G2", "MN-G3", "MN-G4", "MN-G5", // MN Ground Floor 1-5
+    "SH-S1", "SH-S2", "SH-S3",                   // SH Suites (S101-S103)
+    "SH-A1", "SH-A2"                             // SH AC (A101-A102)
+  ];
+  const initialGuestHouse = bookingData.preferredFilter?.startsWith("MN") ? "Mohan Nagar" : 
+                           bookingData.preferredFilter?.startsWith("SH") ? "Stainless House" : 
+                           initialData?.guestHouse || "Mohan Nagar";
+  
+  const [selectedGuestHouse, setSelectedGuestHouse] = useState(initialGuestHouse)
+  const [selectedRooms, setSelectedRooms] = useState<{
     id: string
     number: string
     type: string
     available: boolean
     amenities: string
-  } | null>(initialData?.room || null)
+  }[]>(Array.isArray(initialData?.room) ? initialData?.room : (initialData?.room ? [initialData.room] : []))
   const [error, setError] = useState("")
+  const [bookedRoomNumbers, setBookedRoomNumbers] = useState<string[]>([])
+  const [loadingAvailability, setLoadingAvailability] = useState(false)
+
+  const isRoomBooked = (roomNumber: string | number) => {
+    return bookedRoomNumbers.some(booked => String(booked) === String(roomNumber));
+  };
+
+  const isRoomReserved = (roomId: string) => {
+    return RESERVED_ROOM_IDS.includes(roomId) && !isReservedUnlocked;
+  }
+
+  useEffect(() => {
+    async function checkAvailability() {
+      if (!bookingData.checkIn || !bookingData.checkOut) return;
+      
+      setLoadingAvailability(true);
+      const checkInStr = bookingData.checkIn.toISOString().split('T')[0];
+      const checkOutStr = bookingData.checkOut.toISOString().split('T')[0];
+      
+      try {
+        const { getAvailabilityAction } = await import("@/app/actions/booking-actions");
+        const result = await getAvailabilityAction(checkInStr, checkOutStr, selectedGuestHouse);
+        if (result.success && result.bookedRooms) {
+          setBookedRoomNumbers(result.bookedRooms);
+        }
+      } catch (err) {
+        console.error("Availability check error:", err);
+      } finally {
+        setLoadingAvailability(false);
+      }
+    }
+    
+    checkAvailability();
+  }, [selectedGuestHouse, bookingData.checkIn, bookingData.checkOut]);
 
   const handleContinue = () => {
-    if (!selectedRoom) {
-      setError("Please select a room")
+    if (selectedRooms.length === 0) {
+      setError("Please select at least one room")
       return
     }
 
     onContinue({
-      ...bookingData,
       guestHouse: selectedGuestHouse,
-      room: selectedRoom,
+      room: selectedRooms,
     })
   }
 
-  const getStatusColor = (available: boolean) => {
-    return available
-      ? "border-green-300 bg-green-50 hover:bg-green-100"
-      : "border-red-300 bg-red-50 text-gray-500 opacity-60 cursor-not-allowed"
+  const toggleRoomSelection = (room: any) => {
+    if (!room.available || isRoomBooked(room.number) || isRoomReserved(room.id)) return;
+    
+    let isMaxLimitReached = false;
+    setSelectedRooms((prev) => {
+      const isSelected = prev.some((r) => r.id === room.id);
+      if (isSelected) {
+        return prev.filter((r) => r.id !== room.id);
+      } else {
+        if (prev.length >= 5) {
+          isMaxLimitReached = true;
+          return prev;
+        }
+        return [...prev, room];
+      }
+    });
+
+    if (isMaxLimitReached) {
+      setError("Maximum 5 rooms can be booked per employee.");
+    } else {
+      setError("");
+    }
   }
+
+
+  const getStatusColor = (room: any, isSelected: boolean) => {
+    if (isSelected) return "border-[#002060] bg-blue-50 ring-2 ring-[#002060] shadow-md shadow-blue-100"
+    if (isRoomBooked(room.number)) return "border-red-400 bg-red-50 text-red-700 cursor-not-allowed opacity-75 ring-1 ring-red-400"
+    if (isRoomReserved(room.id)) return "border-orange-200 bg-orange-50 text-orange-400 cursor-not-allowed opacity-50"
+    return room.available
+      ? "border-blue-100 bg-blue-50/30 hover:bg-blue-50 hover:border-blue-300"
+      : "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed"
+  }
+
+  const getRoomStatus = (room: any) => {
+    if (isRoomBooked(room.number)) return "Booked";
+    if (isRoomReserved(room.id)) return "Reserved";
+    return room.available ? "Available" : "Unavailable";
+  }
+
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <header className="bg-white shadow-sm sticky top-0 z-50 py-4">
-        <div className="container mx-auto px-4 flex items-center">
-          <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
-          <h1 className="text-xl font-bold text-[#002060] ml-4">Guest House Management System</h1>
+        <div className="container mx-auto px-4 flex justify-between items-center">
+          <div className="flex items-center">
+            <Image src="/sail-logo.png" alt="SAIL Logo" width={40} height={40} className="object-contain" />
+            <h1 className="text-xl font-bold text-[#002060] ml-4 hidden sm:block">Guest House Management System</h1>
+          </div>
+          {onViewBookings && (
+            <Button
+              variant="outline"
+              className="border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
+              onClick={onViewBookings}
+            >
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Bookings
+            </Button>
+          )}
         </div>
       </header>
 
@@ -125,7 +183,7 @@ export function GuestHouseSelection({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                     <div>
                       <p className="text-gray-600">Guest</p>
-                      <p className="font-medium">{bookingData.employeeData.name}</p>
+                      <p className="font-medium">{(bookingData.employeeData as any)?.name}</p>
                     </div>
                     <div>
                       <p className="text-gray-600">Check-in</p>
@@ -150,24 +208,24 @@ export function GuestHouseSelection({
                       }
                       onClick={() => {
                         setSelectedGuestHouse("Mohan Nagar")
-                        setSelectedRoom(null)
+                        setSelectedRooms([])
                       }}
                     >
                       Mohan Nagar Guest House
                     </Button>
                     <Button
-                      variant={selectedGuestHouse === "Steel House" ? "default" : "outline"}
+                      variant={selectedGuestHouse === "Stainless House" ? "default" : "outline"}
                       className={
-                        selectedGuestHouse === "Steel House"
+                        selectedGuestHouse === "Stainless House"
                           ? "bg-[#002060] text-white"
                           : "border-[#002060] text-[#002060] hover:bg-[#002060] hover:text-white"
                       }
                       onClick={() => {
-                        setSelectedGuestHouse("Steel House")
-                        setSelectedRoom(null)
+                        setSelectedGuestHouse("Stainless House")
+                        setSelectedRooms([])
                       }}
                     >
-                      Steel Guest House
+                      Stainless House
                     </Button>
                   </div>
                 </div>
@@ -175,143 +233,268 @@ export function GuestHouseSelection({
                 <div className="space-y-4">
                   <h3 className="font-medium">Available Rooms</h3>
 
-                  {selectedGuestHouse === "Mohan Nagar" && (
-                    <Tabs defaultValue="duplexAC">
-                      <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="duplexAC">Duplex AC (6)</TabsTrigger>
-                        <TabsTrigger value="nonDuplexAC">Non-Duplex AC (4)</TabsTrigger>
-                        <TabsTrigger value="nonAC">Non-AC (5)</TabsTrigger>
-                      </TabsList>
+                  {selectedGuestHouse === "Mohan Nagar" ? (
+                    <div className="space-y-8">
+                      {/* Ground Floor */}
+                      {(!bookingData.preferredFilter || bookingData.preferredFilter.includes("Ground")) ? (() => {
+                        const allGroundRooms = Object.values(guestHouseData["Mohan Nagar"]["Ground Floor"]).flat()
+                        const acRooms = allGroundRooms.filter(r => r.type.toUpperCase().startsWith("AC"))
+                        const nonAcRooms = allGroundRooms.filter(r => !r.type.toUpperCase().startsWith("AC"))
 
-                      <TabsContent value="duplexAC" className="pt-4">
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                          {guestHouseData["Mohan Nagar"].duplexAC.map((room) => (
-                            <div
-                              key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                                }`}
-                              onClick={() => room.available && setSelectedRoom(room)}
-                            >
-                              <div className="text-center">
-                                <p className="font-medium">{room.number}</p>
-                                <p className="text-sm">{room.type}</p>
-                                <p className="text-xs mt-1">{room.amenities}</p>
-                                <p className="text-xs mt-2 font-medium">
-                                  {room.available ? "Available" : "Unavailable"}
-                                </p>
+                        const availNonAcCount = nonAcRooms.filter(r => r.available && !isRoomBooked(r.number)).length
+                        const bookedNonAcCount = nonAcRooms.filter(r => isRoomBooked(r.number)).length
+                        const totalNonAcCount = nonAcRooms.length
+
+                        const availAcCount = acRooms.filter(r => r.available && !isRoomBooked(r.number)).length
+                        const bookedAcCount = acRooms.filter(r => isRoomBooked(r.number)).length
+                        const totalAcCount = acRooms.length
+
+                        const showOnlyAC = bookingData.preferredFilter === "MN-Ground-AC"
+                        const showOnlyNonAC = bookingData.preferredFilter === "MN-Ground-NonAC"
+
+                        return (
+                          <div>
+                            <h4 className="font-semibold text-lg text-[#002060] mb-4 pb-2 border-b">Ground Floor</h4>
+                            <Tabs defaultValue={bookingData.preferredFilter === "MN-Ground-AC" ? "AC" : "Non AC"}>
+                              <TabsList className="flex flex-wrap h-auto gap-2 bg-transparent justify-start mb-4">
+                                {(!showOnlyAC) && (
+                                  <TabsTrigger value="Non AC" className="border px-4 py-2 text-sm font-bold data-[state=active]:bg-[#002060] data-[state=active]:text-white data-[state=active]:border-[#002060]">
+                                    Non AC (Avail: {availNonAcCount} | Booked: {bookedNonAcCount} | Total: {totalNonAcCount})
+                                  </TabsTrigger>
+                                )}
+                                {(!showOnlyNonAC && !showOnlyAC) && (
+                                  <div className="w-[1px] h-6 bg-gray-200 self-center mx-1" />
+                                )}
+                                {(!showOnlyNonAC) && (
+                                  <TabsTrigger value="AC" className="border px-4 py-2 text-sm font-bold data-[state=active]:bg-[#002060] data-[state=active]:text-white data-[state=active]:border-[#002060]">
+                                    AC (Avail: {availAcCount} | Booked: {bookedAcCount} | Total: {totalAcCount})
+                                  </TabsTrigger>
+                                )}
+                              </TabsList>
+
+                              <TabsContent value="Non AC" className="pt-2">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                  {nonAcRooms
+                                    .filter(r => !isRoomBooked(r.number)) // Show ONLY available
+                                    .map((room) => (
+                                    <div
+                                      key={room.id}
+                                      className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-4 transition-all cursor-pointer hover:shadow-md border-2`}
+                                      onClick={() => toggleRoomSelection(room)}
+                                    >
+                                      <div className="text-center">
+                                        <p className={`font-black text-2xl mb-1 ${selectedRooms.some(r => r.id === room.id) ? 'text-[#002060]' : 'text-gray-800'}`}>{room.number}</p>
+                                        <p className="text-sm font-bold uppercase text-[#002060]">{room.type}</p>
+                                        {room.amenities && <p className="text-xs mt-2 text-gray-500 font-medium italic leading-tight">{room.amenities}</p>}
+                                        <p className={`text-xs mt-3 font-black uppercase tracking-wider ${isRoomBooked(room.number) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                          {getRoomStatus(room)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </TabsContent>
+                              <TabsContent value="AC" className="pt-2">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                  {acRooms
+                                    .filter(r => !isRoomBooked(r.number))
+                                    .map((room) => (
+                                    <div
+                                      key={room.id}
+                                      className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-4 transition-all cursor-pointer hover:shadow-md border-2`}
+                                      onClick={() => toggleRoomSelection(room)}
+                                    >
+                                      <div className="text-center">
+                                        <p className={`font-black text-2xl mb-1 ${selectedRooms.some(r => r.id === room.id) ? 'text-[#002060]' : 'text-gray-800'}`}>{room.number}</p>
+                                        <p className="text-sm font-bold uppercase text-[#002060]">{room.type}</p>
+                                        {room.amenities && <p className="text-xs mt-2 text-gray-500 font-medium italic leading-tight">{room.amenities}</p>}
+                                        <p className={`text-xs mt-3 font-black uppercase tracking-wider ${isRoomBooked(room.number) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                          {getRoomStatus(room)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </TabsContent>
+                            </Tabs>
+                          </div>
+                        )
+                      })() : null}
+
+                      {/* First Floor */}
+                      {(!bookingData.preferredFilter || bookingData.preferredFilter.includes("First")) ? (() => {
+                        const allFirstRooms = Object.values(guestHouseData["Mohan Nagar"]["First Floor"]).flat() as any[]
+                        const acRooms = allFirstRooms.filter(r => r.type.toUpperCase().startsWith("AC"))
+                        const nonAcRooms = allFirstRooms.filter(r => !r.type.toUpperCase().startsWith("AC"))
+
+                        const availAcCount = acRooms.filter(r => r.available && !isRoomBooked(r.number)).length
+                        const bookedAcCount = acRooms.filter(r => isRoomBooked(r.number)).length
+                        const totalAcCount = acRooms.length
+
+                        const availNonAcCount = nonAcRooms.filter(r => r.available && !isRoomBooked(r.number)).length
+                        const bookedNonAcCount = nonAcRooms.filter(r => isRoomBooked(r.number)).length
+                        const totalNonAcCount = nonAcRooms.length
+                        
+                        const showOnlyAC = bookingData.preferredFilter === "MN-First-AC"
+                        const showOnlyNonAC = bookingData.preferredFilter === "MN-First-NonAC"
+
+                        return (
+                          <div>
+                            <h4 className="font-semibold text-lg text-[#002060] mb-4 pb-2 border-b">First Floor</h4>
+                            <Tabs defaultValue={bookingData.preferredFilter === "MN-First-NonAC" ? "Non AC" : "AC"}>
+                              <TabsList className="flex flex-wrap h-auto gap-2 bg-transparent justify-start mb-4">
+                                {(!showOnlyNonAC) && (
+                                  <TabsTrigger value="AC" className="border px-4 py-2 text-sm font-bold data-[state=active]:bg-[#002060] data-[state=active]:text-white data-[state=active]:border-[#002060]">
+                                    AC (Avail: {availAcCount} | Booked: {bookedAcCount} | Total: {totalAcCount})
+                                  </TabsTrigger>
+                                )}
+                                {(!showOnlyAC && !showOnlyNonAC) && (
+                                  <div className="w-[1px] h-6 bg-gray-200 self-center mx-1" />
+                                )}
+                                {(!showOnlyAC) && (
+                                  <TabsTrigger value="Non AC" className="border px-4 py-2 text-sm font-bold data-[state=active]:bg-[#002060] data-[state=active]:text-white data-[state=active]:border-[#002060]">
+                                    Non AC (Avail: {availNonAcCount} | Booked: {bookedNonAcCount} | Total: {totalNonAcCount})
+                                  </TabsTrigger>
+                                )}
+                              </TabsList>
+                              <TabsContent value="AC" className="pt-2">
+                                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                                  {acRooms
+                                    .filter(r => !isRoomBooked(r.number))
+                                    .map((room) => (
+                                    <div
+                                      key={room.id}
+                                      className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-3 transition-all cursor-pointer hover:shadow-sm`}
+                                      onClick={() => toggleRoomSelection(room)}
+                                    >
+                                      <div className="text-center">
+                                        <p className="font-bold text-lg">{room.number}</p>
+                                        <p className="text-xs font-medium line-clamp-2 min-h-[32px]">{room.type}</p>
+                                        {room.amenities && <p className="text-xs mt-1 text-gray-600">{room.amenities}</p>}
+                                        <p className="text-xs mt-2 font-medium">{getRoomStatus(room)}</p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </TabsContent>
+                               <TabsContent value="Non AC" className="pt-2">
+                                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                                  {nonAcRooms
+                                    .filter(r => !isRoomBooked(r.number))
+                                    .map((room: any) => (
+                                    <div
+                                      key={room.id}
+                                      className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-4 transition-all cursor-pointer hover:shadow-md border-2`}
+                                      onClick={() => toggleRoomSelection(room)}
+                                    >
+                                      <div className="text-center">
+                                        <p className={`font-black text-2xl mb-1 ${selectedRooms.some(r => r.id === room.id) ? 'text-[#002060]' : 'text-gray-800'}`}>{room.number}</p>
+                                        <p className="text-sm font-bold uppercase text-[#002060]">{room.type}</p>
+                                        {room.amenities && <p className="text-xs mt-2 text-gray-500 font-medium italic leading-tight">{room.amenities}</p>}
+                                        <p className={`text-xs mt-3 font-black uppercase tracking-wider ${isRoomBooked(room.number) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                          {getRoomStatus(room)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </TabsContent>
+                            </Tabs>
+                          </div>
+                        )
+                      })() : null}
+                    </div>
+                  ) : null}
+
+                  {selectedGuestHouse === "Stainless House" ? (() => {
+                    const suites = guestHouseData["Stainless House"].suites;
+                    const availSuites = suites.filter(r => r.available && !isRoomBooked(r.number)).length;
+                    const bookedSuites = suites.filter(r => isRoomBooked(r.number)).length;
+                    const totalSuites = suites.length;
+
+                    const acRooms = guestHouseData["Stainless House"].acRooms;
+                    const availAc = acRooms.filter(r => r.available && !isRoomBooked(r.number)).length;
+                    const bookedAc = acRooms.filter(r => isRoomBooked(r.number)).length;
+                    const totalAc = acRooms.length;
+                    
+                    return (
+                      <Tabs defaultValue={bookingData.preferredFilter === "SH-AC" ? "acRooms" : "suites"}>
+                        <TabsList className="grid w-full grid-cols-2 h-auto">
+                          {(!bookingData.preferredFilter || bookingData.preferredFilter === "SH-Suites") && (
+                            <TabsTrigger value="suites" className="py-2 flex flex-col items-center">
+                              <span className="font-bold text-sm">Suites</span>
+                              <span className="text-[12px] opacity-90 font-bold text-[#002060]">Avail: {availSuites} | Booked: {bookedSuites} | Total: {totalSuites}</span>
+                            </TabsTrigger>
+                          )}
+                          {(!bookingData.preferredFilter || bookingData.preferredFilter === "SH-AC") && (
+                            <TabsTrigger value="acRooms" className="py-2 flex flex-col items-center">
+                              <span className="font-bold text-sm">AC Rooms</span>
+                              <span className="text-[12px] opacity-90 font-bold text-[#002060]">Avail: {availAc} | Booked: {bookedAc} | Total: {totalAc}</span>
+                            </TabsTrigger>
+                          )}
+                        </TabsList>
+
+                        <TabsContent value="suites" className="pt-4">
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            {guestHouseData["Stainless House"].suites
+                              .filter(r => !isRoomBooked(r.number))
+                              .map((room) => (
+                              <div
+                                key={room.id}
+                                className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-4 transition-all cursor-pointer border-2 hover:shadow-md`}
+                                onClick={() => toggleRoomSelection(room)}
+                              >
+                                <div className="text-center">
+                                  <p className={`font-black text-2xl mb-1 ${selectedRooms.some(r => r.id === room.id) ? 'text-[#002060]' : 'text-gray-800'}`}>{room.number}</p>
+                                  <p className="text-sm font-bold uppercase text-[#002060]">{room.type}</p>
+                                  <p className="text-xs mt-2 text-gray-500 font-medium italic leading-tight">{room.amenities}</p>
+                                  <p className={`text-xs mt-3 font-black uppercase tracking-wider ${isRoomBooked(room.number) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    {getRoomStatus(room)}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                          ))}
-                        </div>
-                      </TabsContent>
+                            ))}
+                          </div>
+                        </TabsContent>
 
-                      <TabsContent value="nonDuplexAC" className="pt-4">
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                          {guestHouseData["Mohan Nagar"].nonDuplexAC.map((room) => (
-                            <div
-                              key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                                }`}
-                              onClick={() => room.available && setSelectedRoom(room)}
-                            >
-                              <div className="text-center">
-                                <p className="font-medium">{room.number}</p>
-                                <p className="text-sm">{room.type}</p>
-                                <p className="text-xs mt-1">{room.amenities}</p>
-                                <p className="text-xs mt-2 font-medium">
-                                  {room.available ? "Available" : "Unavailable"}
-                                </p>
+                        <TabsContent value="acRooms" className="pt-4">
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            {guestHouseData["Stainless House"].acRooms
+                              .filter(r => !isRoomBooked(r.number))
+                              .map((room) => (
+                              <div
+                                key={room.id}
+                                className={`border ${getStatusColor(room, selectedRooms.some(r => r.id === room.id))} rounded-md p-4 transition-all cursor-pointer border-2 hover:shadow-md`}
+                                onClick={() => toggleRoomSelection(room)}
+                              >
+                                <div className="text-center">
+                                  <p className={`font-black text-2xl mb-1 ${selectedRooms.some(r => r.id === room.id) ? 'text-[#002060]' : 'text-gray-800'}`}>{room.number}</p>
+                                  <p className="text-sm font-bold uppercase text-[#002060]">{room.type}</p>
+                                  <p className="text-xs mt-2 text-gray-500 font-medium italic leading-tight">{room.amenities}</p>
+                                  <p className={`text-xs mt-3 font-black uppercase tracking-wider ${isRoomBooked(room.number) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    {getRoomStatus(room)}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                          ))}
-                        </div>
-                      </TabsContent>
-
-                      <TabsContent value="nonAC" className="pt-4">
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                          {guestHouseData["Mohan Nagar"].nonAC.map((room) => (
-                            <div
-                              key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                                }`}
-                              onClick={() => room.available && setSelectedRoom(room)}
-                            >
-                              <div className="text-center">
-                                <p className="font-medium">{room.number}</p>
-                                <p className="text-sm">{room.type}</p>
-                                <p className="text-xs mt-1">{room.amenities}</p>
-                                <p className="text-xs mt-2 font-medium">
-                                  {room.available ? "Available" : "Unavailable"}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </TabsContent>
-                    </Tabs>
-                  )}
-
-                  {selectedGuestHouse === "Steel House" && (
-                    <Tabs defaultValue="suites">
-                      <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="suites">Suites (3)</TabsTrigger>
-                        <TabsTrigger value="acRooms">AC Rooms (8)</TabsTrigger>
-                      </TabsList>
-
-                      <TabsContent value="suites" className="pt-4">
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                          {guestHouseData["Steel House"].suites.map((room) => (
-                            <div
-                              key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                                }`}
-                              onClick={() => room.available && setSelectedRoom(room)}
-                            >
-                              <div className="text-center">
-                                <p className="font-medium">{room.number}</p>
-                                <p className="text-sm">{room.type}</p>
-                                <p className="text-xs mt-1">{room.amenities}</p>
-                                <p className="text-xs mt-2 font-medium">
-                                  {room.available ? "Available" : "Unavailable"}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </TabsContent>
-
-                      <TabsContent value="acRooms" className="pt-4">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                          {guestHouseData["Steel House"].acRooms.map((room) => (
-                            <div
-                              key={room.id}
-                              className={`border ${getStatusColor(room.available)} rounded-md p-3 transition-all ${selectedRoom?.id === room.id ? "ring-2 ring-[#002060]" : ""
-                                }`}
-                              onClick={() => room.available && setSelectedRoom(room)}
-                            >
-                              <div className="text-center">
-                                <p className="font-medium">{room.number}</p>
-                                <p className="text-sm">{room.type}</p>
-                                <p className="text-xs mt-1">{room.amenities}</p>
-                                <p className="text-xs mt-2 font-medium">
-                                  {room.available ? "Available" : "Unavailable"}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </TabsContent>
-                    </Tabs>
-                  )}
+                            ))}
+                          </div>
+                        </TabsContent>
+                      </Tabs>
+                    )
+                  })() : null}
                 </div>
 
-                {selectedRoom && (
+                {selectedRooms.length > 0 && (
                   <div className="bg-blue-50 p-4 rounded-md">
-                    <h4 className="font-medium text-[#002060] mb-2">Selected Room</h4>
-                    <p>
-                      {selectedGuestHouse} - Room {selectedRoom.number} ({selectedRoom.type})
-                    </p>
-                    <p className="text-sm text-gray-600 mt-1">{selectedRoom.amenities}</p>
+                    <h4 className="font-medium text-[#002060] mb-2">Selected Rooms ({selectedRooms.length})</h4>
+                    <div className="space-y-2">
+                      {selectedRooms.map((room, idx) => (
+                        <div key={room.id || idx} className="text-sm">
+                          <span className="font-semibold">{selectedGuestHouse} - Room {room.number}</span> <span className="text-gray-600">({room.type})</span>
+                          {room.amenities && <span className="text-gray-500 ml-2 italic text-xs">- {room.amenities}</span>}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -321,7 +504,7 @@ export function GuestHouseSelection({
                   <Button onClick={onBack} variant="outline" className="border-[#002060] text-[#002060]">
                     Back
                   </Button>
-                  <Button onClick={handleContinue} className="bg-[#002060] hover:bg-[#003090] text-white" disabled={!selectedRoom}>
+                  <Button onClick={handleContinue} className="bg-[#002060] hover:bg-[#003090] text-white" disabled={selectedRooms.length === 0}>
                     Continue to Payment
                   </Button>
                 </div>

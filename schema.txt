@@ -1,0 +1,12 @@
+CREATE TABLE `booked_meals` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `bookingId` int(11) NOT NULL,
+  `mealId` int(11) NOT NULL,
+  `date` date NOT NULL,
+  `price` decimal(10,2) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `bookingId` (`bookingId`),
+  KEY `mealId` (`mealId`),
+  CONSTRAINT `booked_meals_ibfk_1` FOREIGN KEY (`bookingId`) REFERENCES `bookings` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `booked_meals_ibfk_2` FOREIGN KEY (`mealId`) REFERENCES `meals` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=199 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci

@@ -1,0 +1,54 @@
+[
+  {
+    "id": 1,
+    "name": "South Indian Breakfast"
+  },
+  {
+    "id": 2,
+    "name": "Continental Breakfast"
+  },
+  {
+    "id": 3,
+    "name": "North Indian Breakfast"
+  },
+  {
+    "id": 4,
+    "name": "Vegetarian Thali"
+  },
+  {
+    "id": 5,
+    "name": "Non-Veg Curry"
+  },
+  {
+    "id": 6,
+    "name": "Fish Curry"
+  },
+  {
+    "id": 7,
+    "name": "Biryani Special"
+  },
+  {
+    "id": 8,
+    "name": "Dinner Special"
+  },
+  {
+    "id": 9,
+    "name": "North Indian Dinner"
+  },
+  {
+    "id": 10,
+    "name": "Chinese Combo"
+  },
+  {
+    "id": 11,
+    "name": "Evening Snacks"
+  },
+  {
+    "id": 12,
+    "name": "Sandwich & Tea"
+  },
+  {
+    "id": 13,
+    "name": "Samosa Chat"
+  }
+]
